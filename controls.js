@@ -2,12 +2,12 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 // Kart movement constants
-const MAX_SPEED = 5.0; 
+const MAX_SPEED = 50.0 / 10; // Match 50 kph display, converted to internal units.
 const ACCELERATION = 0.2; 
 const DECELERATION = 0.15; 
 const TURN_SPEED = 0.08;
 const GRAVITY = -0.5;
-const KART_HEIGHT = 1.0; // Distance from kart center to ground
+const KART_BODY_HEIGHT = 1.0; // An offset to cast rays from above the kart's base.
 const WALL_COLLISION_THRESHOLD = 4.0; 
 
 // NEW: Define a camera scaling factor to adjust camera with player model size
@@ -60,7 +60,7 @@ export class PlayerControls {
     this.camera.position.set(
       this.playerX,
       this.playerY + (3 * CAMERA_OFFSET_SCALE_FACTOR), // Increased height
-      this.playerZ + (8 * CAMERA_OFFSET_SCALE_FACTOR) // Increased distance
+      this.playerY + (8 * CAMERA_OFFSET_SCALE_FACTOR) // Increased distance
     );
     this.camera.lookAt(this.playerX, this.playerY + (1 * CAMERA_OFFSET_SCALE_FACTOR), this.playerZ); // Increased lookAt height
     this.cameraOffset = new THREE.Vector3(0, 3 * CAMERA_OFFSET_SCALE_FACTOR, 8 * CAMERA_OFFSET_SCALE_FACTOR); // Update offset
@@ -266,7 +266,7 @@ export class PlayerControls {
     if (this.collidableMesh && this.speed > 0) {
         const forwardDirection = new THREE.Vector3(moveX, 0, moveZ).normalize();
         this.raycaster.set(this.playerModel.position, forwardDirection);
-        this.raycaster.far = WALL_COLLISION_THRESHOLD * CAMERA_OFFSET_SCALE_FACTOR;
+        this.raycaster.far = WALL_COLLISION_THRESHOLD;
         const wallIntersects = this.raycaster.intersectObject(this.collidableMesh, true);
 
         if (wallIntersects.length > 0) {
@@ -280,15 +280,21 @@ export class PlayerControls {
     this.isGrounded = false;
     if (this.collidableMesh) {
       const downDirection = new THREE.Vector3(0, -1, 0);
-      this.raycaster.set(new THREE.Vector3(newX, newY + KART_HEIGHT * CAMERA_OFFSET_SCALE_FACTOR, newZ), downDirection);
-      this.raycaster.far = (KART_HEIGHT + 1) * CAMERA_OFFSET_SCALE_FACTOR;
+      // Start the ray from slightly above the kart's current position to look downwards.
+      const rayOrigin = new THREE.Vector3(this.playerModel.position.x, this.playerModel.position.y + KART_BODY_HEIGHT, this.playerModel.position.z);
+      this.raycaster.set(rayOrigin, downDirection);
       const groundIntersects = this.raycaster.intersectObject(this.collidableMesh, true);
       
       if (groundIntersects.length > 0) {
         const groundY = groundIntersects[0].point.y;
-        newY = groundY + (KART_HEIGHT / 2 * CAMERA_OFFSET_SCALE_FACTOR);
-        this.isGrounded = true;
-        this.verticalVelocity = 0; // Reset vertical velocity when on ground
+        const groundDistance = this.playerModel.position.y - groundY;
+
+        // Check if the kart is close enough to the ground, or falling towards it
+        if (this.verticalVelocity <= 0 && groundDistance < KART_BODY_HEIGHT) {
+            newY = groundY; // Snap to ground
+            this.isGrounded = true;
+            this.verticalVelocity = 0; // Reset vertical velocity when on ground
+        }
       }
     }
     

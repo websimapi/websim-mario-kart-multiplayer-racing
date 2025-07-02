@@ -112,7 +112,7 @@ async function main() {
     const intersects = startRaycaster.intersectObject(marioCourseModel, true);
     
     if (intersects.length > 0) {
-      initialPlayerY = intersects[0].point.y + 1.0; // Place kart just above the surface
+      initialPlayerY = intersects[0].point.y + 5.0; // Place kart well above the surface to ensure it falls onto it.
     } else {
       console.warn("Could not find starting ground position via raycasting. Using fallback Y.");
       // Fallback Y remains 100.0
